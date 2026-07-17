@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparing the cars — Julia&rsquo;s Car Switch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <span class="brand"><span class="dot"></span>Julia&rsquo;s Car Switch</span>
+    <a class="tab" href="index.html">The Money</a>
+    <a class="tab active" href="comparison.html">The Cars</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">The contenders</div>
+    <h1>Which one fits us best?</h1>
+    <p class="lede">Three true downsizes from the CX-90 &mdash; plus the Outback, which we looked at and set aside. Skim the cards below, then use the sliders to weight what <em>you</em> care about and watch them re-rank in real time.</p>
+  </div>
+</header>
+
+<!-- ===== Interactive ranking ===== -->
+<section class="section">
+  <div class="wrap">
+    <h2>Rank them your way</h2>
+    <p class="muted" style="max-width:64ch;">Drag a slider up for things that matter more to you. The score is a weighted blend of each car&rsquo;s ratings &mdash; there&rsquo;s no wrong answer, it&rsquo;s about your priorities.</p>
+    <div class="grid cols-2" style="align-items:start;">
+      <div class="card weight-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;">What matters to you</h3>
+          <button class="btn-reset" id="resetBtn">Reset</button>
+        </div>
+        <div id="weights"></div>
+        <p class="small muted" style="margin-top:10px;">The Outback is included here for completeness, but remember it isn&rsquo;t a true downsize.</p>
+      </div>
+      <div>
+        <div id="ranking"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Model detail cards ===== -->
+<section class="section">
+  <div class="wrap">
+    <h2>The cars in detail</h2>
+    <div class="grid cols-2" id="detailCards"></div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    Ratings are subjective editorial scores to help compare &mdash; adjust the sliders to reflect your own priorities.<br>
+    Estimates as of July 2026 &middot; not financial advice.
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script>
+const defaultWeights = { fuel: 7, size: 8, drive: 6, luxury: 5 };
+let weights = { ...defaultWeights };
+
+function ratingColor(v){ return v>=8.5 ? 'var(--good)' : v>=6.5 ? 'var(--accent)' : 'var(--warn)'; }
+
+function renderWeights() {
+  const host = document.getElementById('weights');
+  host.innerHTML = RATING_FACTORS.map(f => {
+    const total = Object.values(weights).reduce((a,b)=>a+b,0) || 1;
+    const pct = Math.round(weights[f.key]/total*100);
+    return `
+    <div class="wrow">
+      <div class="wtop"><span>${f.label}</span><span class="wpct">${pct}%</span></div>
+      <input type="range" min="0" max="10" step="1" value="${weights[f.key]}" data-k="${f.key}">
+    </div>`;
+  }).join('');
+  host.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+    weights[inp.dataset.k] = +inp.value;
+    renderWeights(); renderRanking();
+  }));
+}
+
+function scoreOf(m) {
+  const total = Object.values(weights).reduce((a,b)=>a+b,0);
+  if (total === 0) return 0;
+  let s = 0;
+  for (const f of RATING_FACTORS) s += m.ratings[f.key] * weights[f.key];
+  return s / total; // 0..10
+}
+
+function renderRanking() {
+  const ranked = MODELS.map(m => ({ m, score: scoreOf(m) })).sort((a,b)=>b.score-a.score);
+  const host = document.getElementById('ranking');
+  const medals = ['1st','2nd','3rd','4th'];
+  host.innerHTML = ranked.map((r,i) => `
+    <div class="rank-item ${i===0?'top':''}">
+      <div class="medal">${medals[i]}</div>
+      <div>
+        <span class="rank-name">${r.m.name}</span>
+        ${r.m.meetsGoal?'':'<span class="pill bad small" style="margin-left:6px;">not a downsize</span>'}
+        <div class="rank-sub">${r.m.trim} &middot; ${r.m.mpg} mpg</div>
+        <div class="rank-bar"><span style="width:${r.score*10}%;background:${r.m.accent}"></span></div>
+      </div>
+      <div class="score" style="color:${r.m.accent}">${r.score.toFixed(1)}</div>
+    </div>`).join('');
+}
+
+function renderDetails() {
+  const host = document.getElementById('detailCards');
+  host.innerHTML = MODELS.map(m => {
+    const ratingLines = RATING_FACTORS.map(f => {
+      const v = m.ratings[f.key];
+      return `<div class="rating-line">
+        <span class="rl-lbl">${f.label}</span>
+        <span class="track"><span style="width:${v*10}%;background:${ratingColor(v)}"></span></span>
+        <span class="rl-val">${v.toFixed(1)}</span>
+      </div>`;
+    }).join('');
+    return `
+    <div class="card mcard ${m.meetsGoal?'':'ruled'}">
+      <span class="bar" style="background:${m.accent}"></span>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div>
+          <h3>${m.name}</h3>
+          <div class="trim">${m.trim}</div>
+        </div>
+        ${m.meetsGoal?'<span class="pill good">True downsize</span>':'<span class="pill bad">Considered &amp; ruled out</span>'}
+      </div>
+      <div class="chip-row">
+        <span class="pill neutral">${m.powertrain}</span>
+        <span class="pill neutral">${m.mpg} mpg</span>
+        <span class="pill neutral">${m.klass}</span>
+        <span class="pill neutral">Resale: ${m.resale}</span>
+        <span class="pill neutral">${fmt(m.price26)}</span>
+      </div>
+      <p style="margin:14px 0;">${m.blurb}</p>
+      <div class="divider"></div>
+      ${ratingLines}
+      <div class="divider"></div>
+      <div class="grid cols-2" style="gap:14px;margin-top:6px;">
+        <div>
+          <div class="rank-sub" style="margin-bottom:4px;color:var(--good-dk);">What&rsquo;s great</div>
+          <ul class="clean pros small">${m.pros.map(p=>`<li>${p}</li>`).join('')}</ul>
+        </div>
+        <div>
+          <div class="rank-sub" style="margin-bottom:4px;color:var(--bad);">Trade-offs</div>
+          <ul class="clean cons small">${m.cons.map(c=>`<li>${c}</li>`).join('')}</ul>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  weights = { ...defaultWeights };
+  renderWeights(); renderRanking();
+});
+
+renderWeights();
+renderRanking();
+renderDetails();
+</script>
+</body>
+</html>

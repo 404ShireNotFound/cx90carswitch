@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Should we switch Julia's CX-90? — The money</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <span class="brand"><span class="dot"></span>Julia&rsquo;s Car Switch</span>
+    <a class="tab active" href="index.html">The Money</a>
+    <a class="tab" href="comparison.html">The Cars</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">The financial picture</div>
+    <h1>Is it worth switching from the CX-90?</h1>
+    <p class="lede">We bought the 2025 CX-90 about a year ago, and you&rsquo;d like something smaller and more efficient. Here&rsquo;s what the switch actually costs &mdash; and why <em>when</em> we do it matters far more than <em>which</em> car we pick.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="callout good">
+      <strong>Bottom line:</strong> Trading now (2026) is close to free &mdash; the RAV4 nets out around <strong>$150</strong> out of pocket. Waiting isn&rsquo;t about the new car getting pricier; it&rsquo;s that the CX-90 keeps losing value fast (~$5,000/yr). Every year we wait adds roughly <strong>$7,000&ndash;$14,000</strong> to the true cost of switching.
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:6px;">
+      <h2 style="margin:0;">If we trade in&hellip;</h2>
+      <div class="toggle" id="yearToggle" role="tablist"></div>
+    </div>
+    <p class="muted small" id="yearNote"></p>
+    <div class="model-row" id="modelCards"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>The cost of waiting</h2>
+    <p class="muted" style="max-width:64ch;">Compared with trading in 2026, this is the extra money each additional year costs us &mdash; the CX-90&rsquo;s lost trade value <em>plus</em> the fuel savings we miss out on by keeping it longer. (Shown for the RAV4; the other hybrids are within a few hundred dollars.)</p>
+    <div class="grid cols-3" id="waitCards"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>All four side by side</h2>
+    <p class="muted small">Net cash to switch for the selected trade year. Positive = money out of pocket; negative = cash back.</p>
+    <div class="card table-wrap">
+      <table id="compareTable"></table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>What&rsquo;s baked in</h3>
+        <div id="fixedInputs"></div>
+      </div>
+      <div class="card">
+        <h3>How each number is figured</h3>
+        <ul class="clean small" style="line-height:1.7;">
+          <li style="padding-left:0;"><strong>Annual fuel cost</strong> = (13,000 mi &divide; mpg) &times; $3.95/gal</li>
+          <li style="padding-left:0;"><strong>Yearly saving</strong> = CX-90 fuel cost &minus; new-car fuel cost, plus a small insurance saving</li>
+          <li style="padding-left:0;"><strong>Price gap</strong> = new-car price &minus; CX-90 trade-in value</li>
+          <li style="padding-left:0;"><strong>PA sales tax</strong> = 6% of the price gap (PA only taxes the difference after trade-in)</li>
+          <li style="padding-left:0;"><strong>Net cash to switch</strong> = price gap + tax + $200 title/reg</li>
+          <li style="padding-left:0;"><strong>Payback</strong> = net cash &divide; yearly saving</li>
+        </ul>
+        <p class="small muted" style="margin-top:12px;">Later years assume the CX-90 trade-in drops to $34k (2027) and $30k (2028), and new-car prices rise about 3%/yr.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    Estimates as of July 2026 &middot; cash purchase assumed &middot; not financial advice.<br>
+    The one number to firm up before deciding: the <strong>actual CX-90 trade-in offer</strong>.
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script>
+let curYear = 2026;
+const yearNotes = {
+  2026: "Trade now, while the CX-90 is only ~1 year old and worth the most.",
+  2027: "Wait one year: the CX-90 is worth ~$34,000 and new-car prices have crept up ~3%.",
+  2028: "Wait two years: the CX-90 is worth ~$30,000 and new-car prices are ~6% higher.",
+};
+
+function verdictPill(m, s) {
+  if (!m.meetsGoal) return '<span class="pill bad">Ruled out &middot; not a downsize</span>';
+  if (s.netCash <= 300) return '<span class="pill good">Basically break-even</span>';
+  if (s.payback && s.payback <= 2) return '<span class="pill good">Pays back in ~'+s.payback+' yr</span>';
+  if (s.payback) return '<span class="pill warn">'+s.payback+'-yr payback</span>';
+  return '<span class="pill neutral">Cash back at trade</span>';
+}
+
+function renderCards() {
+  document.getElementById('yearNote').textContent = yearNotes[curYear];
+  const host = document.getElementById('modelCards');
+  host.innerHTML = MODELS.map(m => {
+    const s = scenario(m, curYear);
+    const netClass = s.netCash < 0 ? 'good' : (s.netCash <= 300 ? 'good' : '');
+    const netLabel = s.netCash < 0 ? 'Cash back' : 'Cash to switch';
+    return `
+    <div class="card mcard ${m.meetsGoal ? '' : 'ruled'}">
+      <span class="bar" style="background:${m.accent}"></span>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+        <div>
+          <h3>${m.name}</h3>
+          <div class="trim">${m.trim} &middot; ${m.mpg} mpg &middot; ${m.klass}</div>
+        </div>
+        ${verdictPill(m, s)}
+      </div>
+      <div class="mstats">
+        <div class="mstat"><div class="v ${netClass}">${fmt(s.netCash)}</div><div class="k">${netLabel}</div></div>
+        <div class="mstat"><div class="v">${fmt(s.price)}</div><div class="k">Price w/ dest</div></div>
+        <div class="mstat"><div class="v">${fmt(m.saveYr)}</div><div class="k">Saved / yr</div></div>
+        <div class="mstat"><div class="v">${s.payback ? s.payback+' yr' : '—'}</div><div class="k">Payback</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderWaitCards() {
+  const rav4 = MODELS.find(m => m.id === 'rav4');
+  const host = document.getElementById('waitCards');
+  host.innerHTML = YEARS.map(y => {
+    const s = scenario(rav4, y);
+    const isNow = y === 2026;
+    return `
+    <div class="card stat">
+      <div class="num ${isNow ? 'good' : 'bad'}">${isNow ? '$0' : '+'+fmt(s.costOfWaiting).replace('$','$')}</div>
+      <div class="lbl">${isNow ? 'Trade in 2026 (baseline)' : 'Extra cost vs. 2026'}</div>
+      <p class="small muted" style="margin:12px 0 0;">${isNow
+        ? 'The reference point — switch while the CX-90 holds its value.'
+        : 'From ~'+(y-2026)+' year'+(y-2026>1?'s':'')+' of lost trade value plus missed fuel savings.'}</p>
+    </div>`;
+  }).join('');
+}
+
+function renderTable() {
+  const rows = MODELS.map(m => ({ m, s: scenario(m, curYear) }));
+  // rank by net cash among goal-meeting models
+  const ranked = rows.filter(r => r.m.meetsGoal).sort((a,b)=>a.s.netCash-b.s.netCash);
+  const bestId = ranked.length ? ranked[0].m.id : null;
+  const t = document.getElementById('compareTable');
+  t.innerHTML = `
+    <thead><tr>
+      <th>Model</th><th class="num-cell">Price</th><th class="num-cell">Trade-in</th>
+      <th class="num-cell">Net cash</th><th class="num-cell">Saved/yr</th><th class="num-cell">Payback</th>
+    </tr></thead>
+    <tbody>` + rows.map(({m,s}) => `
+      <tr class="${m.id===bestId?'rank-1':''}">
+        <td><strong>${m.name}</strong> ${m.meetsGoal?'':'<span class="pill bad" style="margin-left:6px;">ruled out</span>'}<br><span class="small muted">${m.trim}</span></td>
+        <td class="num-cell">${fmt(s.price)}</td>
+        <td class="num-cell">${fmt(TRADE_IN[curYear])}</td>
+        <td class="num-cell"><strong>${fmt(s.netCash)}</strong></td>
+        <td class="num-cell">${fmt(m.saveYr)}</td>
+        <td class="num-cell">${s.payback ? s.payback+' yr' : '—'}</td>
+      </tr>`).join('') + `</tbody>`;
+}
+
+function renderFixed() {
+  const rows = [
+    ['Car we own', FIXED.ownedVehicle],
+    ['Miles driven', FIXED.annualMiles.toLocaleString()+' mi/yr'],
+    ['CX-90 fuel economy', FIXED.cx90Mpg+' mpg combined'],
+    ['Gas price (PA regular)', '$'+FIXED.gasPrice.toFixed(2)+'/gal'],
+    ['CX-90 fuel cost', '~'+fmt(FIXED.cx90FuelYr)+'/yr'],
+    ['PA sales tax', '6% of the price gap'],
+    ['Purchase method', 'Cash'],
+  ];
+  document.getElementById('fixedInputs').innerHTML =
+    '<table>' + rows.map(r=>`<tr><td class="muted small">${r[0]}</td><td style="text-align:right;font-weight:800;">${r[1]}</td></tr>`).join('') + '</table>';
+}
+
+function buildToggle() {
+  const host = document.getElementById('yearToggle');
+  host.innerHTML = YEARS.map(y => `<button data-y="${y}" class="${y===curYear?'active':''}">${y}</button>`).join('');
+  host.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    curYear = +b.dataset.y;
+    host.querySelectorAll('button').forEach(x=>x.classList.toggle('active', +x.dataset.y===curYear));
+    renderCards(); renderTable();
+  }));
+}
+
+buildToggle();
+renderCards();
+renderWaitCards();
+renderTable();
+renderFixed();
+</script>
+</body>
+</html>
